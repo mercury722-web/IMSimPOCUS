@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IM-POCUS Simulator</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f3f6fa;
+  color: #233247;
+}
+
+header {
+  background: #173b5e;
+  color: white;
+  padding: 22px;
+  text-align: center;
+}
+
+header h1 { margin: 0 0 7px; }
+header p { margin: 0; color: #d5e5f4; }
+
+.container {
+  max-width: 1100px;
+  margin: 25px auto;
+  padding: 15px;
+}
+
+.controls {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+select, button {
+  font-size: 15px;
+  padding: 11px 15px;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+}
+
+select { background: white; }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(280px, 1fr);
+  gap: 20px;
+}
+
+.card {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 2px 9px #0000000d;
+}
+
+.patient {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  height: 570px;
+  margin: 15px auto;
+  background: #f7fafc;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.patient svg {
+  width: 100%;
+  height: 100%;
+}
+
+.marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  border: 3px solid white;
+  background: #9ca3af;
+  color: white;
+  font-weight: bold;
+  cursor: not-allowed;
+  box-shadow: 0 1px 5px #0005;
+  padding: 0;
+  z-index: 2;
+}
+
+.marker.active {
+  background: #159765;
+  cursor: pointer;
+}
+
+.marker.active:hover {
+  background: #08734b;
+  transform: translate(-50%, -50%) scale(1.18);
+}
+
+.marker.selected {
+  outline: 4px solid #f5c542;
+}
+
+.marker:focus-visible {
+  outline: 4px solid #2563eb;
+}
+
+.legend {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  margin-top: 15px;
+}
+
+.dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+
+.green { background: #159765; }
+.gray { background: #9ca3af; }
+
+.view-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.view-buttons button {
+  cursor: pointer;
+  background: white;
+}
+
+.view-buttons button.active {
+  background: #173b5e;
+  color: white;
+}
+
+#examPanel {
+  min-height: 400px;
+}
+
+.video-placeholder {
+  background: #142b40;
+  color: white;
+  min-height: 190px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+  margin: 15px 0;
+}
+
+.video-placeholder video {
+  width: 100%;
+  max-height: 300px;
+}
+
+.finding {
+  background: #edf5fa;
+  border-left: 4px solid #2874a6;
+  padding: 13px;
+  margin-top: 15px;
+  border-radius: 5px;
+}
+
+.small {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.hidden { display: none; }
+
+@media(max-width: 700px) {
+  .layout { grid-template-columns: 1fr; }
+  .patient { height: 510px; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>IM-POCUS Simulator</h1>
+  <p>Interactive Internal Medicine Ultrasound Cases</p>
+</header>
+
+<div class="container">
+
+  <div class="card" style="margin-bottom:20px;">
+    <h2>Clinical Case</h2>
+    <div class="controls">
+      <label for="caseSelect">Select case:</label>
+      <select id="caseSelect">
+        <option value="heart">Case 01 - Acute Heart Failure</option>
+        <option value="sepsis">Case 02 - Septic Shock</option>
+        <option value="pneumonia">Case 03 - Pneumonia</option>
+      </select>
+    </div>
+    <p id="casePresentation">
+      A 68-year-old man presents with worsening dyspnea,
+      orthopnea and hypoxemia.
+    </p>
+    <p class="small">
+      Select the active scanning locations to review ultrasound findings.
+    </p>
+  </div>
+
+  <div class="layout">
+
+    <div class="card">
+      <h2>Patient Scanning Map</h2>
+
+      <div class="view-buttons">
+        <button id="frontBtn" class="active"
+          onclick="changeView('front')">Front View</button>
+        <button id="backBtn"
+          onclick="changeView('back')">Back View</button>
+      </div>
+
+      <div class="patient" id="patient">
+
+        <!-- Simplified anatomical illustration -->
+        <svg viewBox="0 0 400 570"
+          xmlns="http://www.w3.org/2000/svg">
+
+          <!-- Head -->
+          <ellipse cx="200" cy="48" rx="35" ry="42"
+            fill="#e8c6a8" stroke="#b58d70" stroke-width="2"/>
+
+          <!-- Neck -->
+          <rect x="180" y="85" width="40" height="30"
+            rx="8" fill="#e8c6a8"/>
+
+          <!-- Body -->
+          <path d="
+            M160 105
+            L120 115
+            L85 165
+            L110 195
+            L130 170
+            L135 330
+            Q200 355 265 330
+            L270 170
+            L290 195
+            L315 165
+            L280 115
+            L240 105
+            Z"
+            fill="#e8c6a8" stroke="#b58d70" stroke-width="2"/>
+
+          <!-- Legs -->
+          <path d="M135 330 L140 535 L185 535
+            L195 350 Z"
+            fill="#e8c6a8" stroke="#b58d70" stroke-width="2"/>
+
+          <path d="M205 350 L215 535 L260 535
+            L265 330 Z"
+            fill="#e8c6a8" stroke="#b58d70" stroke-width="2"/>
+
+          <!-- Anatomical center line -->
+          <path d="M200 115 L200 340"
+            stroke="#c69f82" stroke-width="1"
+            stroke-dasharray="4 5"/>
+
+          <text x="200" y="555" text-anchor="middle"
+            font-size="11" fill="#64748b">
+            Anatomical reference illustration
+          </text>
+        </svg>
+
+      </div>
+
+      <div class="legend">
+        <span><i class="dot green"></i>Active scan</span>
+        <span><i class="dot gray"></i>Inactive scan</span>
+      </div>
+    </div>
+
+    <div class="card" id="examPanel">
+      <h2>Ultrasound Examination</h2>
+      <p class="small">
+        Click a green scanning marker on the patient to begin.
+      </p>
+      <div class="video-placeholder">
+        <div>
+          <div style="font-size:35px;">▶</div>
+          <p>Ultrasound video will appear here</p>
+        </div>
+      </div>
+      <p>Select a scanning location to see the examination,
+        ultrasound findings and teaching points.
+      </p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+
+// SCANNING LOCATION DATABASE
+const scans = [
+
+  {id:"ral", name:"Right Anterior Lung",
+   view:"front", x:42, y:27},
+
+  {id:"lal", name:"Left Anterior Lung",
+   view:"front", x:58, y:27},
+
+  {id:"plax", name:"PLAX Cardiac View",
+   view:"front", x:55, y:37},
+
+  {id:"subcostal", name:"Subcostal Cardiac View",
+   view:"front", x:50, y:49},
+
+  {id:"a4c", name:"Apical 4-Chamber",
+   view:"front", x:65, y:43},
+
+  {id:"ivc", name:"IVC Examination",
+   view:"front", x:45, y:48},
+
+  {id:"jvp", name:"JVP Assessment",
+   view:"front", x:58, y:16},
+
+  {id:"rk", name:"Right Kidney",
+   view:"back", x:42, y:47},
+
+  {id:"lk", name:"Left Kidney",
+   view:"back", x:58, y:47},
+
+  {id:"bladder", name:"Bladder",
+   view:"front", x:50, y:60},
+
+  {id:"ascites", name:"Ascites",
+   view:"front", x:50, y:55},
+
+  {id:"rpl", name:"Right PLAPS",
+   view:"back", x:40, y:30},
+
+  {id:"lpl", name:"Left PLAPS",
+   view:"back", x:60, y:30},
+
+  {id:"dvtr", name:"Right Leg DVT",
+   view:"front", x:40, y:77},
+
+  {id:"dvtl", name:"Left Leg DVT",
+   view:"front", x:60, y:77}
+];
+
+
+// DEMONSTRATION CASE DATABASE
+// You can add more cases here later.
+
+const cases = {
+
+  heart: {
+    presentation:
+      "A 68-year-old man presents with worsening dyspnea, orthopnea and hypoxemia.",
+
+    active:["ral","lal","plax","subcostal","ivc"],
+
+    findings: {
+      ral: {
+        finding:"Multiple B-lines",
+        explanation:"Multiple vertical artifacts arising from the pleural line, consistent with an interstitial syndrome in the appropriate context."
+      },
+      lal: {
+        finding:"Multiple B-lines",
+        explanation:"Bilateral interstitial ultrasound abnormalities support pulmonary congestion."
+      },
+      plax: {
+        finding:"Reduced LV systolic function",
+        explanation:"Reduced myocardial thickening and inward movement of the LV walls."
+      },
+      subcostal: {
+        finding:"Reduced LV function",
+        explanation:"The subcostal cardiac view provides another assessment of global cardiac function."
+      },
+      ivc: {
+        finding:"Dilated IVC with limited respiratory variation",
+        explanation:"Interpret IVC appearance in the context of respiratory effort, right atrial pressure, and the rest of the clinical assessment."
+      }
+    }
+  },
+
+  sepsis: {
+    presentation:
+      "A 72-year-old man presents with fever, confusion and hypotension in the setting of suspected infection.",
+
+    active:["ral","lal","plax","subcostal","ivc","a4c"],
+
+    findings: {
+      ral: {
+        finding:"Predominantly A-line pattern",
+        explanation:"An A-line pattern can be seen with preserved peripheral lung aeration."
+      },
+      lal: {
+        finding:"Predominantly A-line pattern",
+        explanation:"Assess for focal abnormalities and pleural findings as well."
+      },
+      plax: {
+        finding:"Hyperdynamic LV appearance",
+        explanation:"A hyperdynamic appearance may occur in distributive physiology, but does not independently establish fluid responsiveness."
+      },
+      subcostal: {
+        finding:"No visible pericardial effusion",
+        explanation:"No significant pericardial fluid is seen in this example."
+      },
+      ivc: {
+        finding:"Respiratory variation in IVC diameter",
+        explanation:"IVC variation alone cannot reliably determine whether a patient will respond to fluid administration."
+      },
+      a4c: {
+        finding:"Hyperdynamic cardiac appearance",
+        explanation:"Integrate ventricular appearance with the clinical picture and other ultrasound findings."
+      }
+    }
+  },
+
+  pneumonia: {
+    presentation:
+      "A 64-year-old man presents with fever, productive cough, right-sided chest discomfort and hypoxemia.",
+
+    active:["ral","lal","rpl","lpl"],
+
+    findings: {
+      ral: {
+        finding:"Focal subpleural consolidation",
+        explanation:"A focal consolidation with appropriate clinical findings can support pneumonia."
+      },
+      lal: {
+        finding:"Preserved lung aeration",
+        explanation:"The opposite lung may demonstrate a relatively normal A-line pattern."
+      },
+      rpl: {
+        finding:"Consolidation with dynamic air bronchograms",
+        explanation:"Dynamic air bronchograms within consolidation support an air-space process."
+      },
+      lpl: {
+        finding:"No focal consolidation",
+        explanation:"No focal posterior consolidation is demonstrated in this example."
+      }
+    }
+  }
+};
+
+
+// DISPLAY CURRENT VIEW
+let currentView = "front";
+let selectedScan = null;
+
+function changeView(view) {
+  currentView = view;
+
+  document.getElementById("frontBtn")
+    .classList.toggle("active", view === "front");
+
+  document.getElementById("backBtn")
+    .classList.toggle("active", view === "back");
+
+  renderMarkers();
+}
+
+
+// DISPLAY ACTIVE SCANNING LOCATIONS
+function renderMarkers() {
+
+  const patient = document.getElementById("patient");
+
+  patient.querySelectorAll(".marker")
+    .forEach(marker => marker.remove());
+
+  const currentCase = cases[
+    document.getElementById("caseSelect").value
+  ];
+
+  scans.filter(scan => scan.view === currentView)
+    .forEach(scan => {
+
+      const active = currentCase.active.includes(scan.id);
+
+      const marker = document.createElement("button");
+
+      marker.className = "marker" +
+        (active ? " active" : "") +
+        (selectedScan === scan.id ? " selected" : "");
+
+      marker.style.left = scan.x + "%";
+      marker.style.top = scan.y + "%";
+
+      marker.textContent = active ? "✓" : "•";
+
+      marker.title = scan.name;
+      marker.setAttribute("aria-label", scan.name);
+
+      marker.disabled = !active;
+
+      if (active) {
+        marker.onclick = () => showFinding(scan.id);
+      }
+
+      patient.appendChild(marker);
+    });
+}
+
+
+// DISPLAY ULTRASOUND FINDING
+function showFinding(id) {
+
+  const currentCase = cases[
+    document.getElementById("caseSelect").value
+  ];
+
+  const scan = scans.find(s => s.id === id);
+  const result = currentCase.findings[id];
+
+  if (!scan || !result) return;
+
+  selectedScan = id;
+  renderMarkers();
+
+  const panel = document.getElementById("examPanel");
+
+  panel.innerHTML = `
+    <h2>${scan.name}</h2>
+
+    <div class="video-placeholder">
+      <div>
+        <div style="font-size:35px;">▶</div>
+        <p>Video placeholder</p>
+        <p class="small" style="color:#d5e5f4;">
+          Your ultrasound clip will be added here.
+        </p>
+      </div>
+    </div>
+
+    <div class="finding">
+      <strong>Ultrasound finding</strong>
+      <p>${result.finding}</p>
+    </div>
+
+    <h3>Clinical interpretation</h3>
+    <p>${result.explanation}</p>
+
+    <p class="small">
+      Scan location: ${scan.name}
+    </p>
+
+    <button onclick="resetPanel()">
+      Back to scanning map
+    </button>
+  `;
+}
+
+
+// RESET EXAMINATION PANEL
+function resetPanel() {
+
+  selectedScan = null;
+
+  document.getElementById("examPanel").innerHTML = `
+    <h2>Ultrasound Examination</h2>
+    <p class="small">
+      Click a green scanning marker on the patient to begin.
+    </p>
+    <div class="video-placeholder">
+      <div>
+        <div style="font-size:35px;">▶</div>
+        <p>Ultrasound video will appear here</p>
+      </div>
+    </div>
+  `;
+
+  renderMarkers();
+}
+
+
+// CHANGE CLINICAL CASE
+document.getElementById("caseSelect")
+  .addEventListener("change", function() {
+
+    const selectedCase = cases[this.value];
+
+    document.getElementById("casePresentation")
+      .textContent = selectedCase.presentation;
+
+    selectedScan = null;
+    resetPanel();
+  });
+
+
+// START SIMULATOR
+renderMarkers();
+
+</script>
+
+</body>
+</html>
