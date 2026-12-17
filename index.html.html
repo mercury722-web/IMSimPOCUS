@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IM POCUS Case Simulator</title>
+<style>
+:root{
+  --navy:#17324d;--blue:#24658a;--teal:#168b83;--ink:#1f2937;
+  --muted:#64748b;--line:#dbe3ea;--soft:#f4f7fa;--green:#15966c;
+  --inactive:#aab4bf;--white:#fff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#eef2f6;color:var(--ink);font-family:Arial,Helvetica,sans-serif}
+header{background:var(--navy);color:white;padding:20px 24px}
+header h1{margin:0 0 5px;font-size:24px}
+header p{margin:0;color:#d7e4ef;font-size:14px}
+main{max-width:1280px;margin:22px auto;padding:0 16px}
+.toolbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+select,button{font:inherit}
+select{padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:white;min-width:260px}
+.layout{display:grid;grid-template-columns:minmax(340px,1.05fr) minmax(330px,.95fr);gap:18px;align-items:start}
+.panel{background:white;border:1px solid var(--line);border-radius:14px;box-shadow:0 3px 14px #16324d0b;overflow:hidden}
+.panel-head{padding:15px 18px;border-bottom:1px solid var(--line)}
+.panel-head h2{margin:0;font-size:17px;color:var(--navy)}
+.panel-head p{margin:5px 0 0;color:var(--muted);font-size:13px;line-height:1.4}
+.body-wrap{padding:10px 12px 16px;background:linear-gradient(#f8fafc,#f1f5f8)}
+.body-svg{display:block;width:100%;max-height:760px;margin:auto}
+.marker{cursor:pointer;outline:none}
+.marker circle.outer{fill:#fff;stroke:#fff;stroke-width:3;filter:drop-shadow(0 1px 2px #24344755)}
+.marker circle.inner{fill:var(--inactive);stroke:#fff;stroke-width:2}
+.marker.active circle.inner{fill:var(--green)}
+.marker:hover circle.outer,.marker:focus circle.outer{stroke:#f5b942;stroke-width:5}
+.marker text{font-size:10px;font-weight:bold;fill:#fff;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.marker.active:hover circle.inner{fill:#087e5b}
+.legend{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;padding:0 12px 12px;font-size:12px;color:var(--muted)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.case-intro{padding:16px 18px;background:#f7fafc;border-bottom:1px solid var(--line)}
+.case-intro h2{margin:0 0 6px;color:var(--navy);font-size:21px}
+.case-intro p{margin:0;color:#526173;line-height:1.5;font-size:14px}
+.case-tags{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.tag{font-size:11px;background:#e6f1f5;color:#28536b;padding:5px 8px;border-radius:20px}
+.scan-content{padding:18px}
+.scan-empty{padding:34px 20px;text-align:center;color:var(--muted)}
+.scan-empty strong{display:block;color:var(--navy);font-size:16px;margin-bottom:8px}
+.scan-title{font-size:19px;color:var(--navy);margin:0 0 4px}
+.scan-sub{font-size:13px;color:var(--muted);margin:0 0 16px}
+.info-block{margin:14px 0}
+.info-block h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#526173;margin:0 0 6px}
+.info-block p{margin:0;line-height:1.55;font-size:14px}
+.video-box{background:#111827;border-radius:10px;min-height:190px;display:flex;align-items:center;justify-content:center;color:#cbd5e1;overflow:hidden}
+.video-box video{display:block;width:100%;max-height:360px;background:#000}
+.video-placeholder{text-align:center;padding:25px;line-height:1.5;font-size:13px}
+.video-placeholder .play{font-size:32px;display:block;margin-bottom:8px;color:#fff}
+.note{font-size:12px;color:#64748b;line-height:1.45;margin-top:12px}
+.case-list{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.case-btn{border:1px solid #cbd5e1;background:white;color:#334155;border-radius:8px;padding:8px 11px;cursor:pointer;font-size:13px}
+.case-btn.selected{background:var(--navy);border-color:var(--navy);color:white}
+button:focus-visible,select:focus-visible{outline:3px solid #f5b942;outline-offset:2px}
+footer{max-width:1280px;margin:14px auto 28px;padding:0 16px;color:#64748b;font-size:12px;line-height:1.5}
+@media(max-width:820px){.layout{grid-template-columns:1fr}.body-svg{max-height:680px}header h1{font-size:21px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Internal Medicine POCUS Case Simulator</h1>
+  <p>Select a clinical case, then choose an active scanning location on the patient.</p>
+</header>
+<main>
+  <div class="toolbar">
+    <label for="caseSelect"><strong>Clinical case:</strong></label>
+    <select id="caseSelect" aria-label="Select clinical case"></select>
+  </div>
+  <div class="layout">
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Anterior scanning map</h2>
+        <p>Click a green marker to open the corresponding ultrasound station. Patient's right is on the viewer's left.</p>
+      </div>
+      <div class="body-wrap">
+        <svg class="body-svg" viewBox="0 0 520 760" role="img" aria-label="Anterior view of a brown-skinned adult male torso with POCUS scanning markers">
+          <defs>
+            <linearGradient id="skin" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#555b60"/>
+              <stop offset=".16" stop-color="#858b90"/>
+              <stop offset=".48" stop-color="#b5bbc0"/>
+              <stop offset=".72" stop-color="#92999e"/>
+              <stop offset="1" stop-color="#4b5156"/>
+            </linearGradient>
+            <linearGradient id="skinLight" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#d7dadd" stop-opacity=".55"/>
+              <stop offset=".45" stop-color="#c3c8cc" stop-opacity=".12"/>
+              <stop offset="1" stop-color="#71412f" stop-opacity=".28"/>
+            </linearGradient>
+            <linearGradient id="arm" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#4d5358"/>
+              <stop offset=".42" stop-color="#9ca3a8"/>
+              <stop offset=".7" stop-color="#c3c8cc"/>
+              <stop offset="1" stop-color="#4d5358"/>
+            </linearGradient>
+            <linearGradient id="shadow" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#613a2b" stop-opacity=".3"/>
+              <stop offset=".5" stop-color="#f0c09a" stop-opacity=".12"/>
+              <stop offset="1" stop-color="#613a2b" stop-opacity=".3"/>
+            </linearGradient>
+            <filter id="soft"><feGaussianBlur stdDeviation="5"/></filter>
+          </defs>
+          <!-- neutral background -->
+          <rect x="0" y="0" width="520" height="760" rx="12" fill="#f1f3f5"/>
+          <!-- neck -->
+          <path d="M207 0 L313 0 L319 76 Q313 108 260 115 Q207 108 201 76 Z" fill="url(#skin)"/>
+          <path d="M216 45 Q260 76 304 45" fill="none" stroke="#454b50" stroke-opacity=".24" stroke-width="5"/>
+          <!-- arms behind torso -->
+          <path d="M145 95 Q108 105 91 150 Q74 214 65 286 L34 464 Q28 501 42 515 Q57 526 69 495 L116 345 Q132 284 151 236 L182 167 Z" fill="url(#arm)" stroke="#4b5156" stroke-opacity=".35" stroke-width="2"/>
+          <path d="M375 95 Q412 105 429 150 Q446 214 455 286 L486 464 Q492 501 478 515 Q463 526 451 495 L404 345 Q388 284 369 236 L338 167 Z" fill="url(#arm)" stroke="#4b5156" stroke-opacity=".35" stroke-width="2"/>
+          <!-- torso silhouette: shoulders, chest, abdomen, pelvis -->
+          <path d="M202 74
+            Q177 76 143 91 Q111 103 104 137
+            Q99 169 117 213 Q130 249 136 293
+            Q141 347 139 408 Q136 477 146 541
+            Q151 583 171 615 Q187 641 190 684
+            L330 684 Q333 641 349 615 Q369 583 374 541
+            Q384 477 381 408 Q379 347 384 293
+            Q390 249 403 213 Q421 169 416 137
+            Q409 103 377 91 Q343 76 318 74
+            Q295 91 260 94 Q225 91 202 74 Z"
+            fill="url(#skin)" stroke="#4b5156" stroke-opacity=".42" stroke-width="2"/>
+          <!-- clavicles / shoulder and chest contour -->
+          <path d="M142 132 Q183 112 219 126 Q240 136 260 139 Q280 136 301 126 Q337 112 378 132"
+                fill="none" stroke="#4b5156" stroke-opacity=".34" stroke-width="5" stroke-linecap="round"/>
+          <path d="M146 143 Q178 128 211 141 M374 143 Q342 128 309 141"
+                fill="none" stroke="#e1e4e6" stroke-opacity=".45" stroke-width="4" stroke-linecap="round"/>
+          <!-- pectoral muscle shading -->
+          <ellipse cx="202" cy="205" rx="66" ry="59" fill="#d7dadd" opacity=".16"/>
+          <ellipse cx="318" cy="205" rx="66" ry="59" fill="#d7dadd" opacity=".16"/>
+          <path d="M145 180 Q183 149 231 177 Q250 191 257 218" fill="none" stroke="#4b5156" stroke-opacity=".2" stroke-width="4"/>
+          <path d="M375 180 Q337 149 289 177 Q270 191 263 218" fill="none" stroke="#4b5156" stroke-opacity=".2" stroke-width="4"/>
+          <!-- sternum and linea alba subtle -->
+          <path d="M260 142 Q256 194 260 248" stroke="#4b5156" stroke-opacity=".22" stroke-width="3" fill="none"/>
+          <path d="M260 285 Q258 390 260 532" stroke="#4b5156" stroke-opacity=".17" stroke-width="2" fill="none"/>
+          <!-- nipples -->
+          <ellipse cx="184" cy="220" rx="10" ry="13" fill="#666d72" opacity=".58"/>
+          <ellipse cx="336" cy="220" rx="10" ry="13" fill="#666d72" opacity=".58"/>
+          <ellipse cx="181" cy="216" rx="4" ry="5" fill="#4b5156" opacity=".45"/>
+          <ellipse cx="339" cy="216" rx="4" ry="5" fill="#4b5156" opacity=".45"/>
+          <!-- abdominal contours -->
+          <path d="M166 290 Q184 303 205 296 M354 290 Q336 303 315 296" stroke="#4b5156" stroke-opacity=".18" stroke-width="3" fill="none"/>
+          <path d="M177 344 Q208 354 244 346 M343 344 Q312 354 276 346" stroke="#4b5156" stroke-opacity=".15" stroke-width="3" fill="none"/>
+          <path d="M177 405 Q208 414 244 405 M343 405 Q312 414 276 405" stroke="#4b5156" stroke-opacity=".14" stroke-width="3" fill="none"/>
+          <path d="M190 463 Q220 470 248 462 M330 463 Q300 470 272 462" stroke="#4b5156" stroke-opacity=".13" stroke-width="3" fill="none"/>
+          <ellipse cx="260" cy="499" rx="6" ry="8" fill="#4b5156" opacity=".5"/>
+          <path d="M146 541 Q200 570 260 568 Q320 570 374 541" fill="none" stroke="#4b5156" stroke-opacity=".28" stroke-width="4"/>
+          <!-- soft central highlights and side shadows -->
+          <path d="M153 165 Q135 280 158 472" stroke="#e4e7e9" stroke-opacity=".2" stroke-width="15" fill="none" filter="url(#soft)"/>
+          <path d="M367 165 Q385 280 362 472" stroke="#454b50" stroke-opacity=".17" stroke-width="15" fill="none" filter="url(#soft)"/>
+          <path d="M188 605 Q260 629 332 605 L337 760 L183 760 Z" fill="url(#skinLight)" opacity=".55"/>
+          <!-- lower pelvis / upper thighs cropped -->
+          <path d="M190 620 Q218 645 260 646 Q302 645 330 620 L344 760 L176 760 Z" fill="url(#skin)" opacity=".98"/>
+          <path d="M180 670 Q260 690 340 670" fill="none" stroke="#4b5156" stroke-opacity=".3" stroke-width="4"/>
+          <!-- subtle body side shading -->
+          <path d="M141 260 Q155 410 150 540 M379 260 Q365 410 370 540" fill="none" stroke="#454b50" stroke-opacity=".18" stroke-width="7"/>
+          <!-- markers are placed in anatomically representative regions -->
+          <g id="markers"></g>
+        </svg>
+      </div>
+      <div class="legend">
+        <span><i class="dot" style="background:#15966c"></i>Active for this case</span>
+        <span><i class="dot" style="background:#aab4bf"></i>Not used in this case</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="case-intro">
+        <h2 id="caseTitle">Case</h2>
+        <p id="caseDescription"></p>
+        <div class="case-tags" id="caseTags"></div>
+      </div>
+      <div class="scan-content" id="scanPanel">
+        <div class="scan-empty"><strong>Select a green scanning marker</strong>Choose an active point on the patient to review the scan, findings, and interpretation.</div>
+      </div>
+    </section>
+  </div>
+</main>
+<footer>
+  Educational prototype only. Scanning markers are schematic teaching guides, not a substitute for supervised hands-on training or institution-specific POCUS protocols. Use only de-identified, appropriately approved ultrasound clips.
+</footer>
+<script>
+const locations = [
+  // Lung: anterior 2nd intercostal spaces and posterolateral/PLAPS proxy sites.
+  {id:"ral",label:"Right anterior lung",short:"R",x:183,y:170,group:"Lung",site:"Right anterior 2nd intercostal space"},
+  {id:"lal",label:"Left anterior lung",short:"L",x:337,y:170,group:"Lung",site:"Left anterior 2nd intercostal space"},
+  {id:"rpl",label:"Right PLAPS",short:"R",x:119,y:292,group:"Lung",site:"Right posterolateral alveolar and/or pleural syndrome (PLAPS) region"},
+  {id:"lpl",label:"Left PLAPS",short:"L",x:401,y:292,group:"Lung",site:"Left posterolateral alveolar and/or pleural syndrome (PLAPS) region"},
+  // Cardiac windows. PLAX and apical 4-chamber markers are deliberately higher than the previous version.
+  {id:"plax",label:"PLAX",short:"P",x:302,y:250,group:"Heart",site:"Left parasternal long-axis window (left sternal border, approximately 3rd–4th intercostal space)"},
+  {id:"a4c",label:"Apical 4-chamber",short:"4",x:365,y:287,group:"Heart",site:"Apical window (left 5th intercostal space, near the midclavicular line)"},
+  {id:"subcostal",label:"Subcostal",short:"S",x:240,y:300,group:"Heart",site:"Subxiphoid cardiac window at the lower sternum"},
+  {id:"ivc",label:"IVC",short:"I",x:280,y:300,group:"Heart",site:"Subcostal IVC window immediately below the xiphoid, just right of midline"},
+  // Renal and bladder
+  {id:"rk",label:"Right kidney",short:"R",x:171,y:410,group:"Kidney",site:"Right flank / renal window"},
+  {id:"lk",label:"Left kidney",short:"L",x:349,y:410,group:"Kidney",site:"Left flank / renal window"},
+  {id:"bladder",label:"Bladder",short:"B",x:260,y:585,group:"Kidney",site:"Suprapubic bladder window"},
+  // Ascites
+  {id:"rlq",label:"Right lower quadrant",short:"R",x:190,y:485,group:"Ascites",site:"Right lower quadrant (RLQ)"},
+  {id:"llq",label:"Left lower quadrant",short:"L",x:330,y:485,group:"Ascites",site:"Left lower quadrant (LLQ)"},
+  // DVT proximal lower extremity
+  {id:"dvtr",label:"Right leg DVT",short:"R",x:211,y:700,group:"DVT",site:"Right common femoral vein / proximal lower-extremity compression ultrasound"},
+  {id:"dvtl",label:"Left leg DVT",short:"L",x:309,y:700,group:"DVT",site:"Left common femoral vein / proximal lower-extremity compression ultrasound"},
+  // Aorta
+  {id:"aorta",label:"Abdominal aorta",short:"A",x:260,y:390,group:"Aorta",site:"Midline abdominal aorta, epigastric region"}
+];
+
+const cases = [
+ {id:"hf",name:"Case 01 — Acute decompensated heart failure",
+  description:"A patient presents with progressive dyspnea, orthopnea, and peripheral edema. Use focused lung and cardiac ultrasound to assess for pulmonary congestion and cardiac dysfunction.",
+  tags:["Dyspnea","Volume assessment","Lung + cardiac POCUS"],
+  active:["ral","lal","rpl","lpl","plax","a4c","subcostal","ivc"],
+  scans:{
+   ral:{finding:"Multiple B-lines in the anterior right lung field.",interpretation:"A diffuse interstitial pattern can support pulmonary edema in the appropriate clinical context. Assess distribution and correlate with the rest of the examination."},
+   lal:{finding:"Multiple B-lines in the anterior left lung field.",interpretation:"Bilateral, relatively diffuse B-lines increase suspicion for pulmonary interstitial fluid when integrated with symptoms and cardiac findings."},
+   rpl:{finding:"Dependent right-sided B-lines; no large pleural effusion in this example.",interpretation:"Posterolateral views help assess dependent lung regions that may be missed by anterior-only scanning."},
+   lpl:{finding:"Dependent left-sided B-lines; no large pleural effusion in this example.",interpretation:"Compare both sides and assess for pleural fluid, consolidation, and focal versus diffuse interstitial patterns."},
+   plax:{finding:"Reduced left ventricular systolic function with a dilated left ventricle in this example.",interpretation:"A qualitative assessment of LV systolic function can help identify major cardiac dysfunction. Do not substitute visual estimation for a formal echocardiogram when indicated."},
+   a4c:{finding:"Globally reduced LV contraction; left atrium appears enlarged in this example.",interpretation:"The apical four-chamber view allows comparison of chamber size and global ventricular function. Avoid over-interpreting a single view."},
+   subcostal:{finding:"No pericardial effusion identified in this example.",interpretation:"The subcostal window can rapidly assess for pericardial fluid and provide an alternative cardiac view."},
+   ivc:{finding:"IVC appears plethoric with limited respiratory variation in this example.",interpretation:"IVC size and respiratory variation are context-dependent and should not be used alone to determine fluid responsiveness or volume status."}
+  }},
+ {id:"sepsis",name:"Case 02 — Septic shock",
+  description:"A patient with suspected infection develops hypotension and evidence of poor perfusion. Use a structured multiorgan POCUS assessment to look for potential contributors and complications.",
+  tags:["Shock","Multiorgan POCUS","Fluid assessment"],
+  active:["ral","lal","rpl","lpl","plax","a4c","subcostal","ivc","rk","lk","bladder","aorta"],
+  scans:{
+   ral:{finding:"Predominantly A-lines without diffuse B-lines in this example.",interpretation:"An A-line pattern may be seen in normally aerated lung. It does not exclude all pulmonary pathology."},
+   lal:{finding:"Predominantly A-lines without diffuse B-lines in this example.",interpretation:"Compare bilateral lung fields and look for focal abnormalities, interstitial syndrome, or pleural fluid."},
+   rpl:{finding:"No focal consolidation or pleural effusion identified in this example.",interpretation:"Dependent views can help identify posterior or basal pathology, including consolidation and effusions."},
+   lpl:{finding:"No focal consolidation or pleural effusion identified in this example.",interpretation:"Interpret findings with the clinical picture and other imaging."},
+   plax:{finding:"Hyperdynamic left ventricular systolic function in this example.",interpretation:"A hyperdynamic appearance may occur in distributive shock but is not diagnostic of sepsis or proof of fluid responsiveness."},
+   a4c:{finding:"Small, vigorously contracting left ventricle in this example.",interpretation:"Assess global function and chamber size, while remembering that loading conditions influence appearance."},
+   subcostal:{finding:"No pericardial effusion identified in this example.",interpretation:"Assess for pericardial fluid when evaluating undifferentiated shock."},
+   ivc:{finding:"Small IVC with marked respiratory variation in this example.",interpretation:"This may be compatible with low right-sided filling pressure in some patients, but IVC interpretation is limited by ventilation, effort, and other factors."},
+   rk:{finding:"No hydronephrosis identified in this example.",interpretation:"Renal ultrasound can identify collecting-system dilation as a potential clue to obstructive uropathy."},
+   lk:{finding:"No hydronephrosis identified in this example.",interpretation:"Examine both kidneys when obstruction is a concern."},
+   bladder:{finding:"Urinary bladder appears moderately distended in this example.",interpretation:"Bladder assessment can identify retention and help guide evaluation for postrenal causes of kidney injury."},
+   aorta:{finding:"Aorta is visualized without aneurysmal dilation in this example.",interpretation:"A focused aortic scan can help assess for abdominal aortic aneurysm when clinically relevant. Ensure the full aorta is examined."}
+  }},
+ {id:"pna",name:"Case 03 — Pneumonia",
+  description:"A patient presents with fever, cough, and hypoxemia. Use bilateral lung ultrasound to look for focal abnormalities, consolidation, and pleural fluid.",
+  tags:["Hypoxemia","Lung ultrasound","Consolidation"],
+  active:["ral","lal","rpl","lpl"],
+  scans:{
+   ral:{finding:"Focal right anterior B-lines adjacent to an irregular pleural line in this example.",interpretation:"Focal B-lines and pleural-line abnormalities may occur with pneumonia but are not specific. Look for a subpleural consolidation."},
+   lal:{finding:"Predominantly A-lines with a smooth pleural line in this example.",interpretation:"A relatively normal anterior pattern does not exclude disease elsewhere in the lung."},
+   rpl:{finding:"Small subpleural consolidation with dynamic air bronchograms in this example.",interpretation:"A tissue-like consolidation with dynamic air bronchograms supports pneumonia in the appropriate context. Correlate with clinical findings."},
+   lpl:{finding:"No focal consolidation identified in this example.",interpretation:"Compare both sides and scan dependent regions when feasible."}
+  }}
+];
+
+let selectedCase = cases[0];
+const markerLayer = document.getElementById("markers");
+const caseSelect = document.getElementById("caseSelect");
+const scanPanel = document.getElementById("scanPanel");
+
+function renderCaseOptions(){
+  cases.forEach(c=>{
+    const option=document.createElement("option");
+    option.value=c.id;option.textContent=c.name;caseSelect.appendChild(option);
+  });
+}
+function markerElement(loc){
+  const g=document.createElementNS("http://www.w3.org/2000/svg","g");
+  g.setAttribute("class","marker");
+  g.setAttribute("transform",`translate(${loc.x} ${loc.y})`);
+  g.setAttribute("role","button");
+  g.setAttribute("tabindex","0");
+  g.setAttribute("aria-label",loc.label);
+  g.dataset.id=loc.id;
+  const title=document.createElementNS("http://www.w3.org/2000/svg","title");
+  title.textContent=loc.label+" — "+loc.site;g.appendChild(title);
+  const outer=document.createElementNS("http://www.w3.org/2000/svg","circle");
+  outer.setAttribute("class","outer");outer.setAttribute("r","16");g.appendChild(outer);
+  const inner=document.createElementNS("http://www.w3.org/2000/svg","circle");
+  inner.setAttribute("class","inner");inner.setAttribute("r","12");g.appendChild(inner);
+  const txt=document.createElementNS("http://www.w3.org/2000/svg","text");
+  txt.textContent=loc.short;g.appendChild(txt);
+  g.addEventListener("click",()=>selectScan(loc.id));
+  g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();selectScan(loc.id);}});
+  return g;
+}
+locations.forEach(loc=>markerLayer.appendChild(markerElement(loc)));
+
+function renderCase(){
+  document.getElementById("caseTitle").textContent=selectedCase.name;
+  document.getElementById("caseDescription").textContent=selectedCase.description;
+  const tags=document.getElementById("caseTags");tags.innerHTML="";
+  selectedCase.tags.forEach(t=>{const span=document.createElement("span");span.className="tag";span.textContent=t;tags.appendChild(span);});
+  document.querySelectorAll(".marker").forEach(el=>{
+    const active=selectedCase.active.includes(el.dataset.id);
+    el.classList.toggle("active",active);
+    el.style.opacity=active?"1":".65";
+    el.setAttribute("aria-disabled",active?"false":"true");
+  });
+  scanPanel.innerHTML='<div class="scan-empty"><strong>Select a green scanning marker</strong>Choose an active point on the patient to review the scan, findings, and interpretation.</div>';
+}
+function selectScan(id){
+  if(!selectedCase.active.includes(id))return;
+  const loc=locations.find(x=>x.id===id);
+  const result=selectedCase.scans[id]||{};
+  const videoPath=result.video||"";
+  scanPanel.innerHTML="";
+  const h=document.createElement("h2");h.className="scan-title";h.textContent=loc.label;scanPanel.appendChild(h);
+  const sub=document.createElement("p");sub.className="scan-sub";sub.textContent=loc.group+" • "+loc.site;scanPanel.appendChild(sub);
+  const video=document.createElement("div");video.className="video-box";
+  if(videoPath){
+    const v=document.createElement("video");v.controls=true;v.preload="metadata";v.src=videoPath;video.appendChild(v);
+  }else{
+    video.innerHTML='<div class="video-placeholder"><span class="play">▶</span><strong>Ultrasound clip placeholder</strong><br>Add your de-identified clip path in the case data for this scanning location.</div>';
+  }
+  scanPanel.appendChild(video);
+  const f=document.createElement("div");f.className="info-block";
+  f.innerHTML="<h3>Example ultrasound findings</h3>";const fp=document.createElement("p");fp.textContent=result.finding||"Add the case-specific ultrasound findings here.";f.appendChild(fp);scanPanel.appendChild(f);
+  const i=document.createElement("div");i.className="info-block";
+  i.innerHTML="<h3>Interpretation and clinical reasoning</h3>";const ip=document.createElement("p");ip.textContent=result.interpretation||"Add the interpretation and clinical relevance here.";i.appendChild(ip);scanPanel.appendChild(i);
+  const note=document.createElement("p");note.className="note";note.textContent="Teaching example only. Integrate POCUS findings with history, physical examination, hemodynamics, and other diagnostic data.";scanPanel.appendChild(note);
+}
+caseSelect.addEventListener("change",()=>{
+  selectedCase=cases.find(c=>c.id===caseSelect.value)||cases[0];renderCase();
+});
+renderCaseOptions();
+caseSelect.value=selectedCase.id;
+renderCase();
+</script>
+</body>
+</html>
