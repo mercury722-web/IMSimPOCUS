@@ -210,124 +210,158 @@ const locations = [
   {id:"aorta",label:"Abdominal aorta",short:"A",x:260,y:390,group:"Aorta",site:"Midline abdominal aorta, epigastric region"}
 ];
 
-const cases = [
- {id:"hf",name:"Case 01 — Acute decompensated heart failure",
-  description:"A patient presents with progressive dyspnea, orthopnea, and peripheral edema. Use focused lung and cardiac ultrasound to assess for pulmonary congestion and cardiac dysfunction.",
-  tags:["Dyspnea","Volume assessment","Lung + cardiac POCUS"],
-  active:["ral","lal","rpl","lpl","plax","a4c","subcostal","ivc"],
-  scans:{
-   ral:{finding:"Multiple B-lines in the anterior right lung field.",interpretation:"A diffuse interstitial pattern can support pulmonary edema in the appropriate clinical context. Assess distribution and correlate with the rest of the examination."},
-   lal:{finding:"Multiple B-lines in the anterior left lung field.",interpretation:"Bilateral, relatively diffuse B-lines increase suspicion for pulmonary interstitial fluid when integrated with symptoms and cardiac findings."},
-   rpl:{finding:"Dependent right-sided B-lines; no large pleural effusion in this example.",interpretation:"Posterolateral views help assess dependent lung regions that may be missed by anterior-only scanning."},
-   lpl:{finding:"Dependent left-sided B-lines; no large pleural effusion in this example.",interpretation:"Compare both sides and assess for pleural fluid, consolidation, and focal versus diffuse interstitial patterns."},
-   plax:{finding:"Reduced left ventricular systolic function with a dilated left ventricle in this example.",interpretation:"A qualitative assessment of LV systolic function can help identify major cardiac dysfunction. Do not substitute visual estimation for a formal echocardiogram when indicated."},
-   a4c:{finding:"Globally reduced LV contraction; left atrium appears enlarged in this example.",interpretation:"The apical four-chamber view allows comparison of chamber size and global ventricular function. Avoid over-interpreting a single view."},
-   subcostal:{finding:"No pericardial effusion identified in this example.",interpretation:"The subcostal window can rapidly assess for pericardial fluid and provide an alternative cardiac view."},
-   ivc:{finding:"IVC appears plethoric with limited respiratory variation in this example.",interpretation:"IVC size and respiratory variation are context-dependent and should not be used alone to determine fluid responsiveness or volume status."}
-  }},
- {id:"sepsis",name:"Case 02 — Septic shock",
-  description:"A patient with suspected infection develops hypotension and evidence of poor perfusion. Use a structured multiorgan POCUS assessment to look for potential contributors and complications.",
-  tags:["Shock","Multiorgan POCUS","Fluid assessment"],
-  active:["ral","lal","rpl","lpl","plax","a4c","subcostal","ivc","rk","lk","bladder","aorta"],
-  scans:{
-   ral:{finding:"Predominantly A-lines without diffuse B-lines in this example.",interpretation:"An A-line pattern may be seen in normally aerated lung. It does not exclude all pulmonary pathology."},
-   lal:{finding:"Predominantly A-lines without diffuse B-lines in this example.",interpretation:"Compare bilateral lung fields and look for focal abnormalities, interstitial syndrome, or pleural fluid."},
-   rpl:{finding:"No focal consolidation or pleural effusion identified in this example.",interpretation:"Dependent views can help identify posterior or basal pathology, including consolidation and effusions."},
-   lpl:{finding:"No focal consolidation or pleural effusion identified in this example.",interpretation:"Interpret findings with the clinical picture and other imaging."},
-   plax:{finding:"Hyperdynamic left ventricular systolic function in this example.",interpretation:"A hyperdynamic appearance may occur in distributive shock but is not diagnostic of sepsis or proof of fluid responsiveness."},
-   a4c:{finding:"Small, vigorously contracting left ventricle in this example.",interpretation:"Assess global function and chamber size, while remembering that loading conditions influence appearance."},
-   subcostal:{finding:"No pericardial effusion identified in this example.",interpretation:"Assess for pericardial fluid when evaluating undifferentiated shock."},
-   ivc:{finding:"Small IVC with marked respiratory variation in this example.",interpretation:"This may be compatible with low right-sided filling pressure in some patients, but IVC interpretation is limited by ventilation, effort, and other factors."},
-   rk:{finding:"No hydronephrosis identified in this example.",interpretation:"Renal ultrasound can identify collecting-system dilation as a potential clue to obstructive uropathy."},
-   lk:{finding:"No hydronephrosis identified in this example.",interpretation:"Examine both kidneys when obstruction is a concern."},
-   bladder:{finding:"Urinary bladder appears moderately distended in this example.",interpretation:"Bladder assessment can identify retention and help guide evaluation for postrenal causes of kidney injury."},
-   aorta:{finding:"Aorta is visualized without aneurysmal dilation in this example.",interpretation:"A focused aortic scan can help assess for abdominal aortic aneurysm when clinically relevant. Ensure the full aorta is examined."}
-  }},
- {id:"pna",name:"Case 03 — Pneumonia",
-  description:"A patient presents with fever, cough, and hypoxemia. Use bilateral lung ultrasound to look for focal abnormalities, consolidation, and pleural fluid.",
-  tags:["Hypoxemia","Lung ultrasound","Consolidation"],
-  active:["ral","lal","rpl","lpl"],
-  scans:{
-   ral:{finding:"Focal right anterior B-lines adjacent to an irregular pleural line in this example.",interpretation:"Focal B-lines and pleural-line abnormalities may occur with pneumonia but are not specific. Look for a subpleural consolidation."},
-   lal:{finding:"Predominantly A-lines with a smooth pleural line in this example.",interpretation:"A relatively normal anterior pattern does not exclude disease elsewhere in the lung."},
-   rpl:{finding:"Small subpleural consolidation with dynamic air bronchograms in this example.",interpretation:"A tissue-like consolidation with dynamic air bronchograms supports pneumonia in the appropriate context. Correlate with clinical findings."},
-   lpl:{finding:"No focal consolidation identified in this example.",interpretation:"Compare both sides and scan dependent regions when feasible."}
-  }}
-];
 
-let selectedCase = cases[0];
+// Published cases are loaded from the private Google Sheets database via Apps Script.
+const DATA_URL = "https://script.google.com/macros/s/AKfycbww6YqgNgyHjPLs5U-rpcyzKip9W7HtlN8ZwEmIS-PM-c4Nfrbh_Y3QN3mkUy48-oXP/exec";
+let cases = [];
+let selectedCase = null;
 const markerLayer = document.getElementById("markers");
 const caseSelect = document.getElementById("caseSelect");
 const scanPanel = document.getElementById("scanPanel");
+const caseTitle = document.getElementById("caseTitle");
+const caseDescription = document.getElementById("caseDescription");
+const caseTags = document.getElementById("caseTags");
 
-function renderCaseOptions(){
-  cases.forEach(c=>{
-    const option=document.createElement("option");
-    option.value=c.id;option.textContent=c.name;caseSelect.appendChild(option);
+function showMessage(title, message) {
+  caseTitle.textContent = title;
+  caseDescription.textContent = message;
+  caseTags.innerHTML = "";
+  scanPanel.innerHTML = "<div class=\"scan-empty\"><strong>Cases are not available</strong>Check the spreadsheet publication settings and database connection.</div>";
+}
+function normalizeCase(c) {
+  return {
+    ...c,
+    id: String(c.id || ""),
+    name: String(c.name || "Untitled case"),
+    description: String(c.description || c.chiefComplaint || "No case description provided."),
+    tags: [c.category, c.difficulty].filter(Boolean),
+    active: Array.isArray(c.active) ? c.active : [],
+    scans: c.scans || {}
+  };
+}
+function renderCaseOptions() {
+  caseSelect.innerHTML = "";
+  cases.forEach(c => {
+    const option = document.createElement("option");
+    option.value = c.id;
+    option.textContent = c.name;
+    caseSelect.appendChild(option);
   });
 }
-function markerElement(loc){
-  const g=document.createElementNS("http://www.w3.org/2000/svg","g");
-  g.setAttribute("class","marker");
-  g.setAttribute("transform",`translate(${loc.x} ${loc.y})`);
-  g.setAttribute("role","button");
-  g.setAttribute("tabindex","0");
-  g.setAttribute("aria-label",loc.label);
-  g.dataset.id=loc.id;
-  const title=document.createElementNS("http://www.w3.org/2000/svg","title");
-  title.textContent=loc.label+" — "+loc.site;g.appendChild(title);
-  const outer=document.createElementNS("http://www.w3.org/2000/svg","circle");
-  outer.setAttribute("class","outer");outer.setAttribute("r","16");g.appendChild(outer);
-  const inner=document.createElementNS("http://www.w3.org/2000/svg","circle");
-  inner.setAttribute("class","inner");inner.setAttribute("r","12");g.appendChild(inner);
-  const txt=document.createElementNS("http://www.w3.org/2000/svg","text");
-  txt.textContent=loc.short;g.appendChild(txt);
-  g.addEventListener("click",()=>selectScan(loc.id));
-  g.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();selectScan(loc.id);}});
+function markerElement(loc) {
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+  g.setAttribute("class", "marker");
+  g.setAttribute("transform", `translate(${loc.x} ${loc.y})`);
+  g.setAttribute("role", "button");
+  g.setAttribute("tabindex", "0");
+  g.setAttribute("aria-label", loc.label);
+  g.dataset.id = loc.id;
+  const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+  title.textContent = loc.label + " — " + loc.site;
+  g.appendChild(title);
+  const outer = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  outer.setAttribute("class", "outer"); outer.setAttribute("r", "16"); g.appendChild(outer);
+  const inner = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  inner.setAttribute("class", "inner"); inner.setAttribute("r", "12"); g.appendChild(inner);
+  const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+  txt.textContent = loc.short; g.appendChild(txt);
+  g.addEventListener("click", () => selectScan(loc.id));
+  g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectScan(loc.id); } });
   return g;
 }
-locations.forEach(loc=>markerLayer.appendChild(markerElement(loc)));
+locations.forEach(loc => markerLayer.appendChild(markerElement(loc)));
 
-function renderCase(){
-  document.getElementById("caseTitle").textContent=selectedCase.name;
-  document.getElementById("caseDescription").textContent=selectedCase.description;
-  const tags=document.getElementById("caseTags");tags.innerHTML="";
-  selectedCase.tags.forEach(t=>{const span=document.createElement("span");span.className="tag";span.textContent=t;tags.appendChild(span);});
-  document.querySelectorAll(".marker").forEach(el=>{
-    const active=selectedCase.active.includes(el.dataset.id);
-    el.classList.toggle("active",active);
-    el.style.opacity=active?"1":".65";
-    el.setAttribute("aria-disabled",active?"false":"true");
+function renderCase() {
+  if (!selectedCase) return;
+  caseTitle.textContent = selectedCase.name;
+  caseDescription.textContent = selectedCase.description;
+  caseTags.innerHTML = "";
+  selectedCase.tags.forEach(t => {
+    const span = document.createElement("span"); span.className = "tag"; span.textContent = t; caseTags.appendChild(span);
   });
-  scanPanel.innerHTML='<div class="scan-empty"><strong>Select a green scanning marker</strong>Choose an active point on the patient to review the scan, findings, and interpretation.</div>';
+  document.querySelectorAll(".marker").forEach(el => {
+    const active = selectedCase.active.includes(el.dataset.id);
+    el.classList.toggle("active", active);
+    el.style.opacity = active ? "1" : ".65";
+    el.setAttribute("aria-disabled", active ? "false" : "true");
+  });
+  scanPanel.innerHTML = '<div class="scan-empty"><strong>Select a green scanning marker</strong>Choose an active point on the patient to review the scan, findings, and interpretation.</div>';
 }
-function selectScan(id){
-  if(!selectedCase.active.includes(id))return;
-  const loc=locations.find(x=>x.id===id);
-  const result=selectedCase.scans[id]||{};
-  const videoPath=result.video||"";
-  scanPanel.innerHTML="";
-  const h=document.createElement("h2");h.className="scan-title";h.textContent=loc.label;scanPanel.appendChild(h);
-  const sub=document.createElement("p");sub.className="scan-sub";sub.textContent=loc.group+" • "+loc.site;scanPanel.appendChild(sub);
-  const video=document.createElement("div");video.className="video-box";
-  if(videoPath){
-    const v=document.createElement("video");v.controls=true;v.preload="metadata";v.src=videoPath;video.appendChild(v);
-  }else{
-    video.innerHTML='<div class="video-placeholder"><span class="play">▶</span><strong>Ultrasound clip placeholder</strong><br>Add your de-identified clip path in the case data for this scanning location.</div>';
+function drivePreviewUrl(url) {
+  const match = url.match(/drive\.google\.com\/file\/d\/([^/]+)/);
+  return match ? "https://drive.google.com/file/d/" + match[1] + "/preview" : url;
+}
+function selectScan(id) {
+  if (!selectedCase || !selectedCase.active.includes(id)) return;
+  const loc = locations.find(x => x.id === id);
+  if (!loc) return;
+  const result = selectedCase.scans[id] || {};
+  const videoPath = String(result.video || "").trim();
+  scanPanel.innerHTML = "";
+  const h = document.createElement("h2"); h.className = "scan-title"; h.textContent = loc.label; scanPanel.appendChild(h);
+  const sub = document.createElement("p"); sub.className = "scan-sub"; sub.textContent = loc.group + " • " + loc.site; scanPanel.appendChild(sub);
+  const video = document.createElement("div"); video.className = "video-box";
+  if (videoPath) {
+    if (/drive\.google\.com\/file\/d\//.test(videoPath)) {
+      const frame = document.createElement("iframe"); frame.src = drivePreviewUrl(videoPath); frame.title = "Ultrasound video: " + loc.label;
+      frame.allow = "autoplay; encrypted-media; picture-in-picture"; frame.allowFullscreen = true;
+      frame.style.cssText = "width:100%;height:360px;border:0;background:#000"; video.appendChild(frame);
+    } else {
+      const v = document.createElement("video"); v.controls = true; v.preload = "metadata"; v.src = videoPath; video.appendChild(v);
+    }
+  } else {
+    const placeholder = document.createElement("div"); placeholder.className = "video-placeholder";
+    placeholder.innerHTML = '<span class="play">▶</span><strong>Ultrasound clip not yet added</strong><br>Add an approved video URL in the Scans tab.';
+    video.appendChild(placeholder);
   }
   scanPanel.appendChild(video);
-  const f=document.createElement("div");f.className="info-block";
-  f.innerHTML="<h3>Example ultrasound findings</h3>";const fp=document.createElement("p");fp.textContent=result.finding||"Add the case-specific ultrasound findings here.";f.appendChild(fp);scanPanel.appendChild(f);
-  const i=document.createElement("div");i.className="info-block";
-  i.innerHTML="<h3>Interpretation and clinical reasoning</h3>";const ip=document.createElement("p");ip.textContent=result.interpretation||"Add the interpretation and clinical relevance here.";i.appendChild(ip);scanPanel.appendChild(i);
-  const note=document.createElement("p");note.className="note";note.textContent="Teaching example only. Integrate POCUS findings with history, physical examination, hemodynamics, and other diagnostic data.";scanPanel.appendChild(note);
+  function addInfo(title, content) {
+    if (!content) return;
+    const block = document.createElement("div"); block.className = "info-block";
+    const heading = document.createElement("h3"); heading.textContent = title; block.appendChild(heading);
+    const paragraph = document.createElement("p"); paragraph.textContent = content; block.appendChild(paragraph);
+    scanPanel.appendChild(block);
+  }
+  addInfo("Ultrasound findings", result.finding);
+  addInfo("Interpretation and clinical reasoning", result.interpretation);
+  addInfo("Teaching points", result.teachingPoints);
+  const note = document.createElement("p"); note.className = "note";
+  note.textContent = "Teaching example only. Integrate POCUS findings with history, physical examination, hemodynamics, and other diagnostic data.";
+  scanPanel.appendChild(note);
 }
-caseSelect.addEventListener("change",()=>{
-  selectedCase=cases.find(c=>c.id===caseSelect.value)||cases[0];renderCase();
+caseSelect.addEventListener("change", () => {
+  selectedCase = cases.find(c => c.id === caseSelect.value) || cases[0];
+  renderCase();
 });
-renderCaseOptions();
-caseSelect.value=selectedCase.id;
-renderCase();
+function loadCases() {
+  showMessage("Connecting to case database…", "Loading published cases from Google Sheets.");
+  const callbackName = "receivePocusCases";
+  window[callbackName] = function(payload) {
+    delete window[callbackName];
+    if (!payload || payload.success !== true) {
+      showMessage("Database response error", "The database responded, but did not return a successful result.");
+      return;
+    }
+    cases = (payload.cases || []).map(normalizeCase);
+    if (!cases.length) {
+      showMessage("No published cases yet", "Add a case in the Cases tab and set Published to TRUE to make it appear here.");
+      caseSelect.innerHTML = "";
+      return;
+    }
+    renderCaseOptions();
+    selectedCase = cases[0];
+    caseSelect.value = selectedCase.id;
+    renderCase();
+  };
+  const script = document.createElement("script");
+  script.src = DATA_URL + "?callback=" + callbackName + "&t=" + Date.now();
+  script.onerror = function() {
+    delete window[callbackName];
+    showMessage("Unable to connect", "The case database could not be reached. Check the Apps Script deployment and public access settings.");
+  };
+  document.head.appendChild(script);
+}
+loadCases();
 </script>
 </body>
 </html>
